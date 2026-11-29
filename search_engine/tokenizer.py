@@ -2,6 +2,8 @@
 tokenizer.py
 """
 
+from search_engine.stemmers import Stemmer
+
 
 
 TABLE = [
@@ -27,7 +29,12 @@ TABLE = [
 
 
 
-def tokenize(text):
+def tokenize(text, stemmer: Stemmer | None = None) -> list[str]:
+    """
+    Lowercases and splits text into alphanumeric tokens, then stems them
+    if a stemmer is given. Use the same stemmer for indexing and queries.
+    """
     text = text.encode("ascii", "ignore").decode("ascii").translate(TABLE)
-    return text.split()
+    tokens = text.split()
+    return stemmer.stem_all(tokens) if stemmer is not None else tokens
     

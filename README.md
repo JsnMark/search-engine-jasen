@@ -57,6 +57,9 @@ This file holds the mapping of a docid to doc meta data like the url offset in .
 [url_offset] [url_len ] [token_count]
 ```
 
+## .stemmer
+A one-line UTF-8 text file holding the name of the stemmer that built the index (e.g. `porter` or `none`, see `search_engine/stemmers.py`). The search engine loads the same stemmer for queries, so query terms are stemmed exactly like the indexed terms. An index without this file was built before stemming existed and is treated as `none`.
+
 ## .pii
 This is the partial index files that will need to be merged. They will be kv pairs of tokens to postings. Entries will be guaranteed to be sorted by token.
 
