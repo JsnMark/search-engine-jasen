@@ -23,6 +23,7 @@ import itertools
 
 from search_engine.posting import Posting
 from search_engine.tokenizer import tokenize
+from search_engine.stemmers import Stemmer, PorterStemmer, save_stemmer_name
 from search_engine.parsers.base import DocumentParser
 from search_engine.storage.docTable import DocTableWriter
 from search_engine.storage.partial import PiiWriter, PiiReader
@@ -39,7 +40,8 @@ MAX_POSTING_COUNT     = 350_000
 
 class Indexer:
     # ------ Public ------
-    def __init__(self, in_path: str, out_name: str, parser: DocumentParser):
+    def __init__(self, in_path: str, out_name: str, parser: DocumentParser,
+                 stemmer: Stemmer | None = None):
         # map<string, list<posting>> 
         self.pii = dict() # maps tokens to lists of postings in the partial inverted index
         self.next_pii = 0 # next .pii id
@@ -50,6 +52,8 @@ class Indexer:
         self.next_docid = 0
         self.posting_count = 0
         self.doc_table_writer = None
+        self.seen_urls = set()
+        self.stemmer = stemmer if stemmer is not None else PorterStemmer()
 
         self.logger = logging.getLogger(f"{self.__class__.__name__}")
         self.logger.info("Initialized Indexer")
@@ -66,6 +70,8 @@ class Indexer:
 
         self.create_partial_index()
         self.merge_partial_index()
+        save_stemmer_name(self.out_path, self.out_name, self.stemmer)
+        self.logger.info(f'Index built with stemmer "{self.stemmer.name}"')
 
     def remove_index(self):
         """
@@ -98,13 +104,17 @@ class Indexer:
             self.doc_table_writer = DocTableWriter(docs_file, urls_file) # write to .docs and .urls
             c = 1 # debug limiter count
             for file in self.yield_all_files(self.in_path):
-                parsedDoc = self.parser.parse(file)
+                # skip duplicate urls before parsing their html
+                parsedDoc = self.parser.parse(file, skip_url=self.seen_urls.__contains__)
+                if parsedDoc is None:
+                    continue
+                self.seen_urls.add(parsedDoc.url)
                 docid = self.next_docid
                 self.next_docid += 1
-                num_tokens = self.add_tokens_to_partial_index(tokenize(parsedDoc.body), docid)
+                num_tokens = self.add_tokens_to_partial_index(tokenize(parsedDoc.body, self.stemmer), docid)
                 self.doc_table_writer.write(parsedDoc.url, num_tokens)
-                self.update_title_count(tokenize(parsedDoc.title), docid)
-                self.update_important_count(tokenize(parsedDoc.important), docid)
+                self.update_title_count(tokenize(parsedDoc.title, self.stemmer), docid)
+                self.update_important_count(tokenize(parsedDoc.important, self.stemmer), docid)
 
                 # rough approximation for memory
                 if self.posting_count >= MAX_POSTING_COUNT:

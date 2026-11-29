@@ -5,6 +5,7 @@ from search_engine.indexer import Indexer
 from search_engine.searchEngines.simpleEngine import SimpleEngine
 from search_engine.parsers.json_parser import JSONDocumentParser
 import argparse
+from search_engine.stemmers import STEMMERS, DEFAULT_STEMMER, get_stemmer
 
 
 DEFAULT_IN_PATH = "data/ANALYST"
@@ -33,6 +34,12 @@ if __name__ == "__main__":
         help=f"name for the index output (default: {DEFAULT_OUT_NAME})",
     )
     parser.add_argument(
+        "--stemmer",
+        choices=sorted(STEMMERS),
+        default=DEFAULT_STEMMER,
+        help=f"stemmer used to build the index; search reads it from the index (default: {DEFAULT_STEMMER})",
+    )
+    parser.add_argument(
         "-s", "--skip-indexing",
         action="store_true",
         help="skip building the index and go straight to search",
@@ -40,7 +47,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if not args.skip_indexing:
-        ixr = Indexer(args.in_path, args.out_name, JSONDocumentParser())
+        ixr = Indexer(args.in_path, args.out_name, JSONDocumentParser(), get_stemmer(args.stemmer))
         ixr.create_index()
 
     # TODO: search

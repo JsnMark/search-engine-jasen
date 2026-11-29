@@ -25,6 +25,7 @@ from search_engine.storage.common import (
 )
 
 IDX_POSTS_META = struct.Struct("<QII") # posts_offset, posting_list_byte_size, posting_count
+POSTING_LIST_META = struct.Struct("<IIII") # docid, ttle_count important_count, position count
 POSTING_LIST_FEXT     = ".posts"
 INDEX_FEXT            = ".idx" 
 LEXICON_FEXT          = ".lex"
@@ -166,3 +167,24 @@ class InvIndexReader(_Owned):
             
         self.logger.debug(f"Token {target_token} does not exist in index")
         return None
+
+    def read_postings(self, meta: IdxEntry) -> list[Posting]:
+        """
+        Get the posting list from the index entry
+        """
+        self.posts_file.seek(meta.posts_offset)
+        posts_bytes = read_exact(self.posts_file, meta.postings_byte_size,
+                                 f"postings for {meta.token!r}")
+
+        postings = []
+        offset = 0
+        for _ in range(meta.postings_count):
+            posting, offset = Posting.deserialize(posts_bytes, offset)
+            postings.append(posting)
+
+        # .idx gives both the byte size and the count, so they must agree
+        if offset != len(posts_bytes):
+            raise ValueError(f"{self.posts_file_name}: posting list for {meta.token!r} "
+                             f"decoded {offset} of {len(posts_bytes)} bytes "
+                             f"({meta.postings_count} postings)")
+        return postings
