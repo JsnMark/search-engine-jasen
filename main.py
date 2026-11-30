@@ -3,6 +3,7 @@ import sys
 import time
 from search_engine.indexer import Indexer
 from search_engine.searchEngines.simpleEngine import SimpleEngine
+from search_engine.searchEngines.engine1 import Engine1
 from search_engine.parsers.json_parser import JSONDocumentParser
 import argparse
 from search_engine.stemmers import STEMMERS, DEFAULT_STEMMER, get_stemmer
@@ -52,6 +53,7 @@ if __name__ == "__main__":
 
     # TODO: search
     searchEngine = SimpleEngine(args.out_name)
+    # searchEngine = Engine1(args.out_name)
     COMMANDS = ["query", "exit"]
     while True:
         command = input(f'Enter command: "query" or "exit"\n>> ')

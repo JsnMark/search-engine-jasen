@@ -57,6 +57,7 @@ class Indexer:
 
         self.logger = logging.getLogger(f"{self.__class__.__name__}")
         self.logger.info("Initialized Indexer")
+        self.pii_start_time = 0
 
     def create_index(self):
         """
@@ -99,6 +100,7 @@ class Indexer:
         total_posting_count = 0
         self.logger.debug(f"Creating partial indexes")
         start_time = time.time()
+        self.pii_start_time = start_time
 
         with urls_path.open(mode="wb") as urls_file, docs_path.open(mode="wb") as docs_file:
             self.doc_table_writer = DocTableWriter(docs_file, urls_file) # write to .docs and .urls
@@ -131,6 +133,8 @@ class Indexer:
             if self.pii:
                 total_posting_count += self.posting_count
                 self.save_current_pii()
+
+
                 
         end_time = time.time() - start_time
         self.logger.info(f"Finished creating {self.next_pii} partial indexes for {total_doc_count} documents with {total_posting_count} postings in {end_time:.6f} seconds")
@@ -176,6 +180,7 @@ class Indexer:
         [token_len ] [token ] [posting_count ] [posting_list_byte_size ] [postings        ]
         """
         pii_id = self.next_pii
+        token_count = len(self.pii)
         self.next_pii += 1
         pii_filepath = Path(self.out_path) / (self.out_name + "_0_" + str(pii_id) + PARTIAL_FILE_FEXT)
         with PiiWriter.open(pii_filepath) as piiWriter:
@@ -184,7 +189,11 @@ class Indexer:
 
         self.pii = {}
         self.posting_count = 0
-                
+
+        pii_end_time = time.time()
+        self.logger.debug(f"Finished creating pii {pii_id} with {token_count} tokens in {pii_end_time - self.pii_start_time:.6f} seconds")
+        self.pii_start_time = pii_end_time
+
 
         
     def merge_partial_index(self, K=128, interval=128):
